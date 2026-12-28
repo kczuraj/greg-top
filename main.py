@@ -252,6 +252,7 @@ def handle_order_cancellation():
             print("Przerwano. Zamówienie nie zostało zmienione.\n")
             return
         # cancel_order ponawia walidację, bo limit mógł minąć w trakcie potwierdzania.
+        previous_status = order["status"]
         cancel_order(order)
     except ValueError as error:
         print(f"Nie można anulować zamówienia. {error}\n")
@@ -260,8 +261,13 @@ def handle_order_cancellation():
     save_orders(orders)
     print(f'Zamówienie {order["id"]} zostało anulowane.')
     if requires_manual_refund(order):
+        # Status NEW nie potwierdza wpłaty, dlatego komunikat jest warunkowy.
+        if previous_status == "NEW":
+            refund_message = "jeśli zamówienie zostało opłacone, zwróć środki ręcznie."
+        else:
+            refund_message = "wymagany jest ręczny zwrot środków."
         print(
-            f'Płatność {order["payment_method"]}: wymagany jest ręczny zwrot środków. '
+            f'Płatność {order["payment_method"]}: {refund_message} '
             "OrderFlow nie wykonuje zwrotu automatycznie."
         )
     print()
