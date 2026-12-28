@@ -109,6 +109,18 @@ def test_unreliable_creation_date_blocks_time_limited_order(set_age, created_at)
     assert order["status"] == "PAID"
 
 
+def test_creation_date_without_time_is_rejected(monkeypatch):
+    just_after_midnight = datetime(2026, 5, 10, 0, 10)
+    monkeypatch.setattr(orders, "get_current_datetime", lambda: just_after_midnight)
+    order = make_order("PAID")
+    order["created_at"] = "2026-05-10"
+
+    with pytest.raises(ValueError, match="niepoprawną datę"):
+        cancel_order(order)
+
+    assert order["status"] == "PAID"
+
+
 def test_cancellation_changes_only_status(set_age):
     set_age(minutes=5)
     order = make_order("PAID")
