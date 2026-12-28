@@ -1,7 +1,6 @@
-"""Testy przebiegu anulowania w konsoli na kopii danych (AC5-AC10)."""
+"""Testy przebiegu anulowania w konsoli na danych testowych (AC5-AC10)."""
 
 import json
-import shutil
 from datetime import datetime, timedelta
 
 import pytest
@@ -11,17 +10,58 @@ import orders
 import storage
 
 
-# ORD-0002: PAID / TRANSFER, ORD-0011: NEW / CASH_ON_DELIVERY, ORD-0004: SHIPPED
 PAID_CREATED_AT = datetime(2026, 5, 3, 14, 40, 0)
+
+
+def make_order(order_id, status, payment_method):
+    return {
+        "id": order_id,
+        "customer_id": "CUS-001",
+        "created_at": PAID_CREATED_AT.isoformat(timespec="seconds"),
+        "status": status,
+        "payment_method": payment_method,
+        "delivery_method": "COURIER",
+        "items": [{"product_id": "PRD-001", "quantity": 1, "unit_price": 100.0}],
+        "total": 100.0,
+    }
 
 
 @pytest.fixture
 def data_directory(tmp_path, monkeypatch):
-    """Podmienia katalog danych, aby testy nie zmieniały plików projektu."""
-    target = tmp_path / "data"
-    shutil.copytree(storage.DATA_DIRECTORY, target)
-    monkeypatch.setattr(storage, "DATA_DIRECTORY", target)
-    return target
+    """Tworzy stały zestaw danych, niezależny od plików aplikacji."""
+    monkeypatch.setattr(storage, "DATA_DIRECTORY", tmp_path)
+    storage.save_json(
+        "customers.json",
+        [
+            {
+                "id": "CUS-001",
+                "first_name": "Anna",
+                "last_name": "Testowa",
+                "email": "anna@example.com",
+            }
+        ],
+    )
+    storage.save_json(
+        "products.json",
+        [
+            {
+                "id": "PRD-001",
+                "name": "Produkt testowy",
+                "category": "Test",
+                "price": 100.0,
+                "available": True,
+            }
+        ],
+    )
+    orders.save_orders(
+        [
+            make_order("ORD-0002", "PAID", "TRANSFER"),
+            make_order("ORD-0004", "SHIPPED", "CARD"),
+            make_order("ORD-0011", "NEW", "CASH_ON_DELIVERY"),
+            make_order("ORD-0012", "NEW", "CARD"),
+        ]
+    )
+    return tmp_path
 
 
 @pytest.fixture
@@ -68,7 +108,14 @@ def test_transfer_order_shows_refund_information(data_directory, run, monkeypatc
 
     output = run("ORD-0002", "tak")
 
-    assert "ręczny zwrot środków" in output
+    assert "wymagany jest ręczny zwrot środków" in output
+
+
+def test_new_card_order_shows_conditional_refund_information(data_directory, run):
+    output = run("ORD-0012", "T")
+
+    assert "jeśli zamówienie zostało opłacone" in output
+    assert "wymagany jest" not in output
 
 
 @pytest.mark.parametrize("answers", [("N",), ("",), ("może", "nie")])
