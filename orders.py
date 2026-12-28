@@ -31,6 +31,7 @@ CANCELLATION_REJECTION_REASONS = {
     "CANCELLED": "Zamówienie zostało już anulowane (CANCELLED).",
 }
 PAYMENT_METHODS = ["CARD", "TRANSFER", "CASH_ON_DELIVERY"]
+MANUAL_REFUND_PAYMENT_METHODS = ["CARD", "TRANSFER"]
 DELIVERY_METHODS = ["COURIER", "PARCEL_LOCKER", "PICKUP_POINT", "STORE_PICKUP"]
 
 
@@ -149,6 +150,17 @@ def validate_order_cancellation(order):
             f"Przekroczono limit {minutes} minut od utworzenia zamówienia "
             f"w statusie {status}."
         )
+
+
+def cancel_order(order):
+    """Anuluje zamówienie, zmieniając wyłącznie jego status."""
+    validate_order_cancellation(order)
+    order["status"] = "CANCELLED"
+
+
+def requires_manual_refund(order):
+    """Sprawdza, czy po anulowaniu pracownik musi ręcznie zwrócić środki."""
+    return order["payment_method"] in MANUAL_REFUND_PAYMENT_METHODS
 
 
 def sort_orders_by_date(orders, descending=True):
