@@ -10,6 +10,7 @@ from validation import require_choice, validate_order_items
 
 
 ORDERS_FILE = "orders.json"
+CREATED_AT_FORMAT = "%Y-%m-%dT%H:%M:%S"
 KNOWN_ORDER_STATUSES = [
     "NEW",
     "PAID",
@@ -123,7 +124,9 @@ def get_order_age(order):
     # created_at jest zapisywane bez ułamków sekund, więc porównujemy tak samo.
     current_time = get_current_datetime().replace(microsecond=0)
     try:
-        age = current_time - datetime.fromisoformat(order["created_at"])
+        age = current_time - datetime.strptime(
+            order["created_at"], CREATED_AT_FORMAT
+        )
     except (KeyError, TypeError, ValueError) as error:
         raise ValueError("Zamówienie ma niepoprawną datę utworzenia.") from error
 
