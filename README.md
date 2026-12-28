@@ -48,6 +48,20 @@ Menu prowadzi przez dostępne operacje. Identyfikatory mają format `ORD-0001`,
 `CUS-001` oraz `PRD-001`. Nowe zamówienie otrzymuje status `NEW`, a jego ceny
 jednostkowe są kopiowane z bieżącego katalogu produktów.
 
+### Anulowanie zamówienia
+
+Opcja `6. Anuluj zamówienie` wymaga podania ID i potwierdzenia operacji.
+
+| Status | Możliwość anulowania |
+| --- | --- |
+| `NEW` | zawsze |
+| `PAID` | do 30 minut od utworzenia (włącznie) |
+| `PROCESSING` | do 15 minut od utworzenia (włącznie) |
+| `SHIPPED`, `DELIVERED`, `CANCELLED` | niedozwolone |
+
+Anulowanie zmienia wyłącznie status na `CANCELLED`. Dla płatności `CARD`
+i `TRANSFER` aplikacja przypomina o ręcznym zwrocie środków.
+
 ## Uruchamianie testów
 
 Pełny zestaw testów uruchom poleceniem:
@@ -74,6 +88,8 @@ OrderFlow/
 │   ├── customers.json
 │   └── products.json
 ├── tests/
+│   ├── test_cancellation_flow.py
+│   ├── test_order_cancellation.py
 │   ├── test_orders.py
 │   └── test_validation.py
 ├── pytest.ini
