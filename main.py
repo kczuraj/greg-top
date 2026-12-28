@@ -7,6 +7,7 @@ from orders import (
     PAYMENT_METHODS,
     add_order,
     build_order_item,
+    cancel_order,
     change_order_status,
     create_order,
     display_order_details,
@@ -14,7 +15,9 @@ from orders import (
     display_order_report,
     find_order_by_id,
     load_orders,
+    requires_manual_refund,
     save_orders,
+    validate_order_cancellation,
 )
 from products import (
     display_products,
@@ -36,6 +39,7 @@ def show_menu():
     print("3. Utwórz zamówienie")
     print("4. Zmień status zamówienia")
     print("5. Raport zamówień")
+    print("6. Anuluj zamówienie")
     print("0. Zakończ")
     print("-" * 44)
 
@@ -214,6 +218,61 @@ def handle_status_change():
     print(f'Status zamówienia {order["id"]} zmieniono na {new_status}.\n')
 
 
+def ask_for_confirmation(question):
+    """Zwraca True tylko po jednoznacznym potwierdzeniu; Enter oznacza odmowę."""
+    while True:
+        answer = input(f"{question} (T/N): ").strip().upper()
+        if answer in ("T", "TAK"):
+            return True
+        if answer in ("", "N", "NIE"):
+            return False
+        print("Wpisz T, aby potwierdzić, albo N, aby przerwać.")
+
+
+def handle_order_cancellation():
+    """Obsługuje anulowanie zamówienia po potwierdzeniu przez pracownika."""
+    order_id = input("Podaj ID zamówienia: ").strip()
+    if not is_valid_identifier(order_id, "ORD"):
+        print("ID zamówienia powinno mieć format ORD-0001.\n")
+        return
+
+    orders = load_orders()
+    order = find_order_by_id(orders, order_id)
+    if order is None:
+        print(f"Nie znaleziono zamówienia o ID {order_id.upper()}.\n")
+        return
+
+    try:
+        validate_order_cancellation(order)
+        print(
+            f'Zamówienie {order["id"]}, status: {order["status"]}, '
+            f'wartość: {format_price(order["total"])}'
+        )
+        if not ask_for_confirmation("Czy na pewno anulować zamówienie?"):
+            print("Przerwano. Zamówienie nie zostało zmienione.\n")
+            return
+        # cancel_order ponawia walidację, bo limit mógł minąć w trakcie potwierdzania.
+        previous_status = order["status"]
+        cancel_order(order)
+    except ValueError as error:
+        print(f"Nie można anulować zamówienia. {error}\n")
+        return
+
+    save_orders(orders)
+    print(f'Zamówienie {order["id"]} zostało anulowane.')
+    if requires_manual_refund(order):
+        # Status NEW nie potwierdza wpłaty, dlatego komunikat jest warunkowy.
+        if previous_status == "NEW":
+            refund_message = "jeśli zamówienie zostało opłacone, zwróć środki ręcznie."
+        else:
+            refund_message = "wymagany jest ręczny zwrot środków."
+        print(
+            f'Płatność {order["payment_method"]}: {refund_message} '
+            "OrderFlow nie wykonuje zwrotu automatycznie."
+        )
+    print()
+
+
 def handle_order_report():
     """Obsługuje wyświetlenie podsumowania zamówień."""
     show_section("RAPORT ZAMÓWIEŃ", 50)
@@ -228,6 +287,7 @@ def main():
         "3": handle_order_creation,
         "4": handle_status_change,
         "5": handle_order_report,
+        "6": handle_order_cancellation,
     }
 
     while True:
